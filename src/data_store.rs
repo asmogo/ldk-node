@@ -116,7 +116,18 @@ where
 	}
 
 	pub(crate) fn get(&self, id: &SO::Id) -> Option<SO> {
-		self.objects.lock().unwrap().get(id).cloned()
+		if let Some(object) = self.objects.lock().unwrap().get(id) {
+			Some(object.clone())
+		} else {
+			self.kv_store
+				.read(
+					self.primary_namespace.as_str(),
+					self.secondary_namespace.as_str(),
+					id.encode_to_hex_str().as_str(),
+				)
+				.ok()
+				.and_then(|data| SO::read(&mut data.as_slice()).ok())
+		}
 	}
 
 	pub(crate) fn update(&self, update: &SO::Update) -> Result<DataStoreUpdateResult, Error> {
