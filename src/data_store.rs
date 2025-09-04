@@ -116,22 +116,18 @@ where
 	}
 
 	pub(crate) fn get(&self, id: &SO::Id) -> Option<SO> {
-		if let Some(object) = self.objects.lock().unwrap().get(id) {
-			Some(object.clone())
-		} else {
-			let store_key = id.encode_to_hex_str();
-			self.kv_store
-				.read(&self.primary_namespace, &self.secondary_namespace, &store_key)
-				.ok()
-				.and_then(|mut data| {
-					SO::read(&mut data.as_slice()).ok().map(|obj| {
-						// Cache the deserialized object in-memory for future lookups.
-						let mut locked_objects = self.objects.lock().unwrap();
-						locked_objects.insert(obj.id(), obj.clone());
-						obj
-					})
+		let store_key = id.encode_to_hex_str();
+		self.kv_store
+			.read(&self.primary_namespace, &self.secondary_namespace, &store_key)
+			.ok()
+			.and_then(|mut data| {
+				SO::read(&mut data.as_slice()).ok().map(|obj| {
+					// Cache the deserialized object in-memory for other lookups.
+					let mut locked_objects = self.objects.lock().unwrap();
+					locked_objects.insert(obj.id(), obj.clone());
+					obj
 				})
-		}
+			})
 	}
 	pub(crate) fn update(&self, update: &SO::Update) -> Result<DataStoreUpdateResult, Error> {
 		let mut locked_objects = self.objects.lock().unwrap();
